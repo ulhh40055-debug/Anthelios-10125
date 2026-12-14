@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ANTHELIOS | Interactive 3D Thermal Insulation Lab</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        :root {
+            --primary-green: #1B4332;
+            --secondary-green: #2D6A4F;
+            --light-green: #D8F3DC;
+            --cream-bg: #F9F7F2;
+            --card-bg: #FFFFFF;
+            --text-dark: #1E293B;
+            --text-muted: #475569;
+            --accent-gold: #B7791F;
+            --border-color: #E2E8F0;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: var(--cream-bg);
+            color: var(--text-dark);
+            line-height: 1.6;
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--primary-green), var(--secondary-green));
+            color: white;
+            padding: 1.8rem 1.2rem;
+            text-align: center;
+            border-bottom: 4px solid var(--accent-gold);
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.15);
+            padding: 0.3rem 0.9rem;
+            border-radius: 50px;
+            font-size: 0.82rem;
+            letter-spacing: 1px;
+            margin-bottom: 0.6rem;
+            font-weight: 600;
+        }
+
+        header h1 {
+            font-size: 2.3rem;
+            letter-spacing: 2.5px;
+            margin-bottom: 0.3rem;
+        }
+
+        header p {
+            font-size: 0.98rem;
+            opacity: 0.92;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .nav-tabs {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            background: white;
+            padding: 0.75rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: 1.5px solid var(--primary-green);
+            color: var(--primary-green);
+            padding: 0.45rem 1rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.88rem;
+        }
+
+        .tab-btn.active, .tab-btn:hover {
+            background: var(--primary-green);
+            color: white;
+        }
+
+        .container {
+            max-width: 920px;
+            margin: 1.5rem auto;
+            padding: 0 1rem;
+        }
+
+        .section {
+            display: none;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 14px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.04);
+            border: 1px solid var(--border-color);
+            margin-bottom: 1.4rem;
+        }
+
+        .card h2 {
+            color: var(--primary-green);
+            margin-bottom: 0.8rem;
+            font-size: 1.3rem;
+            border-bottom: 2px solid var(--light-green);
+            padding-bottom: 0.4rem;
+        }
+
+        /* 3D Viewer Container */
+        #canvas-wrapper {
+            position: relative;
+            width: 100%;
+            height: 380px;
+            border-radius: 12px;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #2b3530 0%, #141c18 100%);
+            border: 1px solid var(--border-color);
+            margin-bottom: 1rem;
+        }
+
+        .viewer-overlay-top {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .viewer-tag {
+            background: rgba(27, 67, 50, 0.85);
+            color: #D8F3DC;
+            padding: 0.3rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            backdrop-filter: blur(4px);
+        }
+
+        .rotate-btn {
+            pointer-events: auto;
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--primary-green);
+            border: none;
+            padding: 0.35rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .legend-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.6rem;
+            justify-content: center;
+            margin-bottom: 1.1rem;
+            font-size: 0.8rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            background: var(--cream-bg);
+            padding: 0.25rem 0.65rem;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+        }
+
+        .dot {
+            width: 11px;
+            height: 11px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+
+        /* Controls */
+        .control-panel {
+            background: var(--cream-bg);
+            padding: 1.1rem;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            margin-bottom: 1.2rem;
+        }
+
+        .slider-row {
+            margin-bottom: 1rem;
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 700;
+            font-size: 0.92rem;
+            margin-bottom: 0.4rem;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--primary-green);
+            height: 7px;
+            cursor: pointer;
+        }
+
+        /* Segmented Toggle Switch */
+        .mode-switch-wrapper {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 0.8rem;
+            border-top: 1px dashed var(--border-color);
+            flex-wrap: wrap;
+            gap: 0.6rem;
+        }
+
+        .segmented-control {
+            display: inline-flex;
+            background: #E2E8F0;
+            padding: 3px;
+            border-radius: 8px;
+        }
+
+        .seg-btn {
+            border: none;
+            padding: 0.4rem 0.85rem;
+            border-radius: 6px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: transparent;
+            color: var(--text-muted);
+        }
+
+        .seg-btn.active-insulated {
+            background: var(--primary-green);
+            color: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.12);
+        }
+
+        .seg-btn.active-control {
+            background: #475569;
+            color: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.12);
+        }
+
+        /* Outdoor vs Indoor Comparison Cards */
+        .temp-compare-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .temp-card {
+            padding: 1.2rem;
+            border-radius: 12px;
+            text-align: center;
+            border: 1.5px solid var(--border-color);
+            background: white;
+        }
+
+        .temp-card.outdoor {
+            border-top: 5px solid #EA580C;
+        }
+
+        .temp-card.indoor {
+            border-top: 5px solid var(--primary-green);
+        }
+
+        .temp-title {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .temp-reading {
+            font-size: 2.1rem;
+            font-weight: 800;
+            margin: 0.3rem 0;
+        }
+
+        .outdoor .temp-reading { color: #EA580C; }
+        .indoor .temp-reading { color: var(--primary-green); }
+
+        .single-result-box {
+            background: var(--light-green);
+            border: 1.5px solid var(--secondary-green);
+            border-radius: 12px;
+            padding: 1.2rem;
+            text-align: center;
+        }
+
+        .single-result-val {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--primary-green);
+        }
+
+        .single-result-label {
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: var(--primary-green);
+        }
+
+        /* Scientific Equations */
+        .formula-card {
+            background: var(--cream-bg);
+            border-radius: 10px;
+            padding: 1.1rem;
+            margin-bottom: 1rem;
+            border-left: 4px solid var(--secondary-green);
+        }
+
+        .formula-math {
+            font-family: 'Courier New', monospace;
+            background: #1E293B;
+            color: #F8FAFC;
+            padding: 0.45rem 0.85rem;
+            border-radius: 6px;
+            display: inline-block;
+            margin: 0.45rem 0;
+            font-weight: bold;
+            font-size: 0.96rem;
+        }
+
+        /* Calculator Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .stat-box {
+            background: var(--cream-bg);
+            padding: 1.1rem;
+            border-radius: 10px;
+            text-align: center;
+            border-left: 4px solid var(--primary-green);
+        }
+
+        .stat-val {
+            font-size: 1.7rem;
+            font-weight: 800;
+            color: var(--primary-green);
+        }
+
+        .stat-label {
+            font-size: 0.84rem;
+            color: var(--text-muted);
+        }
+
+        /* Team Contact Grid */
+        .team-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 1rem;
+        }
+
+        .member-card {
+            background: var(--cream-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.1rem;
+        }
+
+        .member-card h3 {
+            color: var(--primary-green);
+            font-size: 1.02rem;
+            margin-bottom: 0.3rem;
+        }
+
+        .member-code {
+            display: inline-block;
+            background: var(--light-green);
+            color: var(--primary-green);
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            margin-bottom: 0.6rem;
+        }
+
+        .member-info {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            word-break: break-all;
+        }
+
+        .member-info a {
+            color: var(--secondary-green);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        footer {
+            text-align: center;
+            padding: 1.4rem;
+            color: var(--text-muted);
+            font-size: 0.84rem;
+            border-top: 1px solid var(--border-color);
+            margin-top: 2rem;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="badge">TEAM 10125 • STEM HIGH SCHOOL FOR BOYS - 6TH OF OCTOBER</div>
+    <h1>ANTHELIOS</h1>
+    <p>Interactive 3D Thermal Insulation Lab & Scientific Analysis</p>
+</header>
+
+<nav class="nav-tabs">
+    <button class="tab-btn active" onclick="switchTab('simulator', this)">🧊 3D Prototype & Simulator</button>
+    <button class="tab-btn" onclick="switchTab('analysis', this)">📐 Scientific Analysis</button>
+    <button class="tab-btn" onclick="switchTab('calculator', this)">📊 Impact Calculator</button>
+    <button class="tab-btn" onclick="switchTab('contact', this)">👥 Team & Contact</button>
+</nav>
+
+<div class="container">
+
+    <!-- TAB 1: 3D PROTOTYPE & SIMULATOR -->
+    <div id="simulator" class="section active">
+        <div class="card">
+            <h2>Interactive 3D Prototype (Hollow Multi-Layer Cabin)</h2>
+            
+            <div id="canvas-wrapper">
+                <div class="viewer-overlay-top">
+                    <span class="viewer-tag">Drag to Rotate 360° • Scroll/Pinch to Zoom</span>
+                    <button class="rotate-btn" id="autoRotateBtn" onclick="toggleAutoRotate()">⏸ Pause Spin</button>
+                </div>
+            </div>
+
+            <div class="legend-bar">
+                <div class="legend-item"><span class="dot" style="background:#A47148;"></span> Musky Wood Frame (2 cm)</div>
+                <div class="legend-item"><span class="dot" style="background:#EAE0C8;"></span> Uncompressed Sheep Wool</div>
+                <div class="legend-item"><span class="dot" style="background:#3B6E8C;"></span> Fiberglass Mesh (Both Sides)</div>
+                <div class="legend-item"><span class="dot" style="background:#C29B61;"></span> Jute Twine & Tape</div>
+                <div class="legend-item"><span class="dot" style="background:#F8FAFC; border:1px solid #94A3B8;"></span> 2x White Cardstock (Hollow Interior)</div>
+            </div>
+
+            <div class="control-panel">
+                <div class="slider-row">
+                    <div class="slider-header">
+                        <span>🔍 Explode Layers (Inspect Hollow Interior & Layers):</span>
+                        <span id="explodeDisplay" style="color: var(--primary-green);">25%</span>
+                    </div>
+                    <input type="range" id="explodeSlider" min="0" max="100" step="1" value="25" oninput="updateExplode()">
+                </div>
+
+                <div class="slider-row" style="margin-bottom: 0.4rem;">
+                    <div class="slider-header">
+                        <span>☀️ External Heat Lamp / Solar Temperature:</span>
+                        <span id="extTempDisplay" style="color: #EA580C;">45.0 °C</span>
+                    </div>
+                    <input type="range" id="tempSlider" min="25" max="55" step="0.5" value="45" oninput="updateSimulation()">
+                </div>
+
+                <div class="mode-switch-wrapper">
+                    <span style="font-weight: 700; font-size: 0.9rem;">Test Configuration:</span>
+                    <div class="segmented-control">
+                        <button id="btnInsulated" class="seg-btn active-insulated" onclick="setMode(true)">ANTHELIOS Insulated</button>
+                        <button id="btnControl" class="seg-btn" onclick="setMode(false)">Uninsulated Control</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="temp-compare-grid">
+                <div class="temp-card outdoor">
+                    <div class="temp-title">Outdoor Temperature</div>
+                    <div class="temp-reading" id="t-outside">45.0 °C</div>
+                    <div style="font-size: 0.8rem; color: var(--text-muted);">Heat Source Exposure</div>
+                </div>
+                <div class="temp-card indoor" id="indoorCard">
+                    <div class="temp-title">Indoor Temperature</div>
+                    <div class="temp-reading" id="t-inside">36.8 °C</div>
+                    <div style="font-size: 0.8rem; color: var(--text-muted);">Inside Hollow Cabin</div>
+                </div>
+            </div>
+
+            <div class="single-result-box" id="resultBox">
+                <div class="single-result-val" id="resReduction">-8.2 °C</div>
+                <div class="single-result-label" id="resLabel">Average Indoor Temperature Reduction (Zero Electrical Energy)</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: SCIENTIFIC ANALYSIS -->
+    <div id="analysis" class="section">
+        <div class="card">
+            <h2>Core Physical Laws & Prototype Calculations</h2>
+            
+            <div class="formula-card">
+                <h3>1. Conductive Thermal Resistance (R-Value)</h3>
+                <div class="formula-math">R = d / k</div>
+                <p style="font-size: 0.9rem;">
+                    For uncompressed sheep wool with thickness <strong>d = 2 cm (0.02 m)</strong> and thermal conductivity <strong>k = 0.039 W/(m·K)</strong>, the material achieves high thermal resistance, blocking conductive heat flow into the cabin.
+                </p>
+            </div>
+
+            <div class="formula-card">
+                <h3>2. Radiative Heat Transfer Coefficient (ISO 6946)</h3>
+                <div class="formula-math">hr0 = 4 × σ × Tm³</div>
+                <p style="font-size: 0.9rem;">
+                    At room temperature <strong>Tm = 293.15 K (20°C)</strong> and Stefan-Boltzmann constant <strong>σ = 5.67 × 10⁻⁸</strong>, the radiative heat transfer coefficient equals <strong>hr0 = 5.7 W/(m²·K)</strong> across the breathable fiberglass mesh and wool matrix.
+                </p>
+            </div>
+
+            <div class="formula-card">
+                <h3>3. Hygroscopicity & Water Uptake</h3>
+                <div class="formula-math">Water Uptake (%) = ((Wf - W0) / W0) × 100</div>
+                <p style="font-size: 0.9rem;">
+                    Unlike synthetic mineral wool (where condensation spikes conductivity up to 24×), sheep wool absorbs moisture up to <strong>30 ± 5%</strong> of its dry weight (<strong>W0 = 0.044 kg → Wf = 0.0572 kg</strong>) without surface wetness, preventing internal condensation.
+                </p>
+            </div>
+
+            <div class="formula-card">
+                <h3>4. Overall Heat Transfer (U-Value) & Fourier's Law</h3>
+                <div class="formula-math">U = 1 / Rtotal &nbsp;|&nbsp; Q = kA(T1 - T2)t / L</div>
+                <p style="font-size: 0.9rem;">
+                    Full-scale enclosure transmittance reaches <strong>U = 0.279 ± 0.001 W/(m²·K)</strong>. Over 30 minutes (<strong>1800 s</strong>) on area <strong>A = 0.1596 m²</strong>, heat transferred is only <strong>Q = 4,044.90 J</strong> compared to <strong>10,746.28 J</strong> in uninsulated red clay bricks (<strong>62.36% reduction</strong>).
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 3: IMPACT CALCULATOR -->
+    <div id="calculator" class="section">
+        <div class="card">
+            <h2>Full-Scale Building Impact Estimator</h2>
+            <p style="color: var(--text-muted); font-size: 0.92rem; margin-bottom: 1rem;">
+                Select a wall/roof surface area to estimate raw wool repurposed and thermal protection for real buildings in hot regions.
+            </p>
+
+            <div class="control-panel">
+                <div class="slider-header">
+                    <span>🏠 Target Surface Area (Walls & Roof):</span>
+                    <span id="areaDisplay" style="color: var(--primary-green); font-size: 1.15rem;">20 m²</span>
+                </div>
+                <input type="range" id="areaSlider" min="5" max="100" step="5" value="20" oninput="updateCalculator()">
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-val" id="woolMass">5.5 kg</div>
+                    <div class="stat-label">Raw Sheep Wool Repurposed</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-val">0.279</div>
+                    <div class="stat-label">Overall U-Value W/(m²·K)</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-val">8.2 °C</div>
+                    <div class="stat-label">Expected Peak Indoor Drop</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 4: TEAM & CONTACT -->
+    <div id="contact" class="section">
+        <div class="card">
+            <h2>Project Team & Contact Directory</h2>
+            <p style="color: var(--text-muted); font-size: 0.92rem; margin-bottom: 1.2rem;">
+                <strong>School:</strong> STEM High School for Boys - 6th of October | <strong>Team ID:</strong> 10125 | <strong>Grade:</strong> 10 (Semester 1, 2026/2027)
+            </p>
+
+            <div class="team-grid">
+                <div class="member-card">
+                    <h3>Yousif Emad Abou Bakr</h3>
+                    <span class="member-code">Code: 1026143</span>
+                    <div class="member-info">
+                        📧 <a href="mailto:Yousif.1026143@stemoctober.moe.edu.eg">Yousif.1026143@stemoctober.moe.edu.eg</a><br>
+                        📱 01022249270
+                    </div>
+                </div>
+
+                <div class="member-card">
+                    <h3>Devid Gamil Shehata</h3>
+                    <span class="member-code">Code: 1026087</span>
+                    <div class="member-info">
+                        📧 <a href="mailto:Devid.1026087@stemoctober.moe.edu.eg">Devid.1026087@stemoctober.moe.edu.eg</a><br>
+                        📱 01220796339
+                    </div>
+                </div>
+
+                <div class="member-card">
+                    <h3>Omar Osama Mohamed</h3>
+                    <span class="member-code">Code: 1026108</span>
+                    <div class="member-info">
+                        📧 <a href="mailto:Omar.1026108@stemoctober.moe.edu.eg">Omar.1026108@stemoctober.moe.edu.eg</a><br>
+                        📱 01061283628
+                    </div>
+                </div>
+
+                <div class="member-card">
+                    <h3>Anas Ahmed Ahmed Awad</h3>
+                    <span class="member-code">Code: 1026075</span>
+                    <div class="member-info">
+                        📧 <a href="mailto:Anas.1026075@stemoctober.moe.edu.eg">Anas.1026075@stemoctober.moe.edu.eg</a><br>
+                        📱 01015477067
+                    </div>
+                </div>
+
+                <div class="member-card">
+                    <h3>Mohamed Waleed Kamal</h3>
+                    <span class="member-code">Code: 1026126</span>
+                    <div class="member-info">
+                        📧 <a href="mailto:Mohamed.1026126@stemoctober.moe.edu.eg">Mohamed.1026126@stemoctober.moe.edu.eg</a><br>
+                        📱 01007340801
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<footer>
+    ANTHELIOS Capstone Project • Team 10125 • STEM High School for Boys - 6th of October
+</footer>
+
+<script>
+    let isInsulated = true;
+    let autoSpin = true;
+
+    // --- THREE.JS REALISTIC 3D HOLLOW PROTOTYPE ---
+    const container = document.getElementById('canvas-wrapper');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(4.6, 3.8, 5.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 2.8;
+    controls.maxDistance = 11;
+
+    // Studio Lighting
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x2b3530, 0.85);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff5e4, 1.3);
+    dirLight.position.set(6, 10, 7);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    const fillLight = new THREE.DirectionalLight(0xd8f3dc, 0.5);
+    fillLight.position.set(-6, 4, -5);
+    scene.add(fillLight);
+
+    // Interior warm glow so hollow inside is clearly visible
+    const innerLight = new THREE.PointLight(0xffeedd, 0.7, 5);
+    innerLight.position.set(0, 0.1, 0);
+    scene.add(innerLight);
+
+    // Procedural PBR Textures
+    function createWoodTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#A47148';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 80; i++) {
+            ctx.strokeStyle = i % 2 === 0 ? 'rgba(110, 68, 35, 0.28)' : 'rgba(205, 160, 115, 0.22)';
+            ctx.lineWidth = 1 + Math.random() * 2.5;
+            ctx.beginPath();
+            const y = Math.random() * 256;
+            ctx.moveTo(0, y);
+            ctx.bezierCurveTo(85, y + (Math.random()*12 - 6), 170, y + (Math.random()*12 - 6), 256, y);
+            ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+    }
+
+    function createWoolTextures() {
+        const c = document.createElement('canvas');
+        const b = document.createElement('canvas');
+        c.width = b.width = 256;
+        c.height = b.height = 256;
+        const ctx = c.getContext('2d');
+        const btx = b.getContext('2d');
+
+        ctx.fillStyle = '#EAE0C8';
+        ctx.fillRect(0, 0, 256, 256);
+        btx.fillStyle = '#808080';
+        btx.fillRect(0, 0, 256, 256);
+
+        for (let i = 0; i < 1600; i++) {
+            const x = Math.random() * 256;
+            const y = Math.random() * 256;
+            const r = 3 + Math.random() * 9;
+            const shade = Math.floor(215 + Math.random() * 38);
+            ctx.strokeStyle = `rgba(${shade}, ${shade - 12}, ${shade - 32}, 0.55)`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(x, y, r, Math.random() * Math.PI, Math.random() * Math.PI * 2);
+            ctx.stroke();
+
+            const bumpVal = Math.floor(90 + Math.random() * 165);
+            btx.strokeStyle = `rgba(${bumpVal}, ${bumpVal}, ${bumpVal}, 0.65)`;
+            btx.lineWidth = 2;
+            btx.beginPath();
+            btx.arc(x, y, r, 0, Math.PI * 1.5);
+            btx.stroke();
+        }
+        return { map: new THREE.CanvasTexture(c), bump: new THREE.CanvasTexture(b) };
+    }
+
+    function createFiberglassMeshTexture() {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 128, 128);
+        ctx.strokeStyle = 'rgba(42, 92, 122, 0.85)';
+        ctx.lineWidth = 2.2;
+        const step = 12;
+        for (let i = 0; i <= 128; i += step) {
+            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 128); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(128, i); ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(6, 6);
+        return tex;
+    }
+
+    function createJuteTexture() {
+        const c = document.createElement('canvas');
+        c.width = 64; c.height = 64;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#B88B4A';
+        ctx.fillRect(0, 0, 64, 64);
+        ctx.strokeStyle = '#7C5824';
+        ctx.lineWidth = 3;
+        for (let i = -64; i < 128; i += 8) {
+            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 64, 64); ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(12, 1);
+        return tex;
+    }
+
+    const woodTex = createWoodTexture();
+    const woolTex = createWoolTextures();
+    const meshTex = createFiberglassMeshTexture();
+    const juteTex = createJuteTexture();
+
+    const matWood = new THREE.MeshStandardMaterial({ map: woodTex, bumpMap: woodTex, bumpScale: 0.02, roughness: 0.72 });
+    const matWool = new THREE.MeshStandardMaterial({ map: woolTex.map, bumpMap: woolTex.bump, bumpScale: 0.08, roughness: 0.95 });
+    const matMesh = new THREE.MeshStandardMaterial({ map: meshTex, transparent: true, side: THREE.DoubleSide, roughness: 0.5 });
+    const matJute = new THREE.MeshStandardMaterial({ map: juteTex, roughness: 0.85 });
+    const matTape = new THREE.MeshStandardMaterial({ color: 0xE8D8A8, roughness: 0.4, transparent: true, opacity: 0.92 });
+    const matCardstock = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.65, side: THREE.DoubleSide });
+
+    const prototypeGroup = new THREE.Group();
+    scene.add(prototypeGroup);
+
+    // 1. HOLLOW INNER DOUBLE WHITE CARDSTOCK BOX (Walls + Base + Top)
+    const innerGroup = new THREE.Group();
+    prototypeGroup.add(innerGroup);
+
+    const inSize = 1.85;
+    const inHeight = 1.75;
+    const cardThick = 0.035;
+
+    // Base floor (2 layers cardstock)
+    const base1 = new THREE.Mesh(new THREE.BoxGeometry(inSize, cardThick, inSize), matCardstock);
+    base1.position.y = -inHeight / 2;
+    const base2 = new THREE.Mesh(new THREE.BoxGeometry(inSize, cardThick, inSize), matCardstock);
+    base2.position.y = -inHeight / 2 - cardThick;
+    innerGroup.add(base1, base2);
+
+    // 4 Inner Hollow Walls (Double Cardstock)
+    function createInnerWall(w, h) {
+        const g = new THREE.Group();
+        const l1 = new THREE.Mesh(new THREE.BoxGeometry(w, h, cardThick), matCardstock);
+        const l2 = new THREE.Mesh(new THREE.BoxGeometry(w, h, cardThick), matCardstock);
+        l2.position.z = cardThick + 0.005;
+        g.add(l1, l2);
+        return g;
+    }
+
+    const inFront = createInnerWall(inSize, inHeight);
+    inFront.position.z = inSize / 2;
+    const inBack = createInnerWall(inSize, inHeight);
+    inBack.position.z = -inSize / 2;
+    inBack.rotation.y = Math.PI;
+    const inRight = createInnerWall(inSize, inHeight);
+    inRight.position.x = inSize / 2;
+    inRight.rotation.y = Math.PI / 2;
+    const inLeft = createInnerWall(inSize, inHeight);
+    inLeft.position.x = -inSize / 2;
+    inLeft.rotation.y = -Math.PI / 2;
+    innerGroup.add(inFront, inBack, inRight, inLeft);
+
+    // Inner Double Cardstock Roof Lid (lifts up on explode)
+    const innerRoof = new THREE.Group();
+    const rCard1 = new THREE.Mesh(new THREE.BoxGeometry(inSize + 0.06, cardThick, inSize + 0.06), matCardstock);
+    const rCard2 = new THREE.Mesh(new THREE.BoxGeometry(inSize + 0.06, cardThick, inSize + 0.06), matCardstock);
+    rCard2.position.y = cardThick + 0.005;
+    innerRoof.add(rCard1, rCard2);
+    innerRoof.position.y = inHeight / 2 + 0.02;
+    prototypeGroup.add(innerRoof);
+
+    // 2. OUTER INSULATED PANELS (2cm Musky Wood Frame + Sheep Wool + Both-Sides Fiberglass Mesh + Jute Twine & Tape)
+    function createInsulatedPanel(width, height) {
+        const panel = new THREE.Group();
+        const frameThick = 0.16; // 2 cm scaled
+        const frameDepth = 0.18;
+
+        // Top & Bottom wood rails
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(width, frameThick, frameDepth), matWood);
+        topRail.position.y = (height - frameThick) / 2;
+        const botRail = new THREE.Mesh(new THREE.BoxGeometry(width, frameThick, frameDepth), matWood);
+        botRail.position.y = -(height - frameThick) / 2;
+
+        // Left & Right wood stiles
+        const sideH = height - 2 * frameThick;
+        const leftStile = new THREE.Mesh(new THREE.BoxGeometry(frameThick, sideH, frameDepth), matWood);
+        leftStile.position.x = -(width - frameThick) / 2;
+        const rightStile = new THREE.Mesh(new THREE.BoxGeometry(frameThick, sideH, frameDepth), matWood);
+        rightStile.position.x = (width - frameThick) / 2;
+
+        panel.add(topRail, botRail, leftStile, rightStile);
+
+        // Uncompressed Sheep Wool Core
+        const coreW = width - 2 * frameThick;
+        const coreH = sideH;
+        const woolMesh = new THREE.Mesh(new THREE.BoxGeometry(coreW, coreH, frameDepth * 0.88), matWool);
+        panel.add(woolMesh);
+
+        // Fiberglass Mesh on BOTH sides (Front & Back of wool)
+        const meshFront = new THREE.Mesh(new THREE.PlaneGeometry(coreW + 0.04, coreH + 0.04), matMesh);
+        meshFront.position.z = frameDepth * 0.46;
+        const meshBack = new THREE.Mesh(new THREE.PlaneGeometry(coreW + 0.04, coreH + 0.04), matMesh);
+        meshBack.position.z = -frameDepth * 0.46;
+        panel.add(meshFront, meshBack);
+
+        // Jute Twine Strands + Adhesive Tape holding them on frame
+        const twinePositions = [-coreH * 0.28, 0, coreH * 0.28];
+        twinePositions.forEach(ty => {
+            // Front twine
+            const twineF = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, width - 0.08, 8), matJute);
+            twineF.rotation.z = Math.PI / 2;
+            twineF.position.set(0, ty, frameDepth * 0.51);
+            panel.add(twineF);
+
+            // Back twine
+            const twineB = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, width - 0.08, 8), matJute);
+            twineB.rotation.z = Math.PI / 2;
+            twineB.position.set(0, ty, -frameDepth * 0.51);
+            panel.add(twineB);
+
+            // Adhesive Tape strips on left and right wood frame edges
+            const tapeL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, frameDepth + 0.03), matTape);
+            tapeL.position.set(-(width - frameThick) / 2, ty, 0);
+            const tapeR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, frameDepth + 0.03), matTape);
+            tapeR.position.set((width - frameThick) / 2, ty, 0);
+            panel.add(tapeL, tapeR);
+        });
+
+        // Vertical Jute Twine
+        const vTwineF = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, height - 0.08, 8), matJute);
+        vTwineF.position.set(0, 0, frameDepth * 0.52);
+        const vTwineB = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, height - 0.08, 8), matJute);
+        vTwineB.position.set(0, 0, -frameDepth * 0.52);
+        const tapeTop = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, frameDepth + 0.03), matTape);
+        tapeTop.position.set(0, (height - frameThick) / 2, 0);
+        const tapeBot = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, frameDepth + 0.03), matTape);
+        tapeBot.position.set(0, -(height - frameThick) / 2, 0);
+        panel.add(vTwineF, vTwineB, tapeTop, tapeBot);
+
+        return panel;
+    }
+
+    const outerGroup = new THREE.Group();
+    prototypeGroup.add(outerGroup);
+
+    const pW = 2.15;
+    const pH = 1.95;
+
+    const frontPanel = createInsulatedPanel(pW, pH);
+    const backPanel = createInsulatedPanel(pW, pH);
+    backPanel.rotation.y = Math.PI;
+    const rightPanel = createInsulatedPanel(pW, pH);
+    rightPanel.rotation.y = Math.PI / 2;
+    const leftPanel = createInsulatedPanel(pW, pH);
+    leftPanel.rotation.y = -Math.PI / 2;
+
+    const topPanel = createInsulatedPanel(pW + 0.15, pW + 0.15);
+    topPanel.rotation.x = -Math.PI / 2;
+
+    outerGroup.add(frontPanel, backPanel, rightPanel, leftPanel, topPanel);
+
+    // Explode Animation Update
+    function updateExplode() {
+        const val = parseInt(document.getElementById('explodeSlider').value);
+        document.getElementById('explodeDisplay').textContent = val + "%";
+        const offset = (val / 100) * 1.15;
+
+        const baseDist = 1.08;
+        frontPanel.position.set(0, 0, baseDist + offset);
+        backPanel.position.set(0, 0, -(baseDist + offset));
+        rightPanel.position.set(baseDist + offset, 0, 0);
+        leftPanel.position.set(-(baseDist + offset), 0, 0);
+
+        topPanel.position.set(0, 1.08 + offset * 1.45, 0);
+        innerRoof.position.set(0, (inHeight / 2 + 0.03) + offset * 0.75, 0);
+    }
+
+    function toggleAutoRotate() {
+        autoSpin = !autoSpin;
+        const btn = document.getElementById('autoRotateBtn');
+        btn.textContent = autoSpin ? "⏸ Pause Spin" : "▶ Resume Spin";
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        if (autoSpin) {
+            prototypeGroup.rotation.y += 0.005;
+        }
+        controls.update();
+        renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+        if (!container.clientWidth) return;
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    // --- UI & SIMULATION LOGIC ---
+    function switchTab(tabId, btn) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        btn.classList.add('active');
+        if (tabId === 'simulator') {
+            setTimeout(() => {
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            }, 50);
+        }
+    }
+
+    function setMode(insulated) {
+        isInsulated = insulated;
+        const btnIns = document.getElementById('btnInsulated');
+        const btnCtrl = document.getElementById('btnControl');
+        const indoorCard = document.getElementById('indoorCard');
+        const resultBox = document.getElementById('resultBox');
+        const resReduction = document.getElementById('resReduction');
+        const resLabel = document.getElementById('resLabel');
+
+        if (isInsulated) {
+            btnIns.className = "seg-btn active-insulated";
+            btnCtrl.className = "seg-btn";
+            outerGroup.visible = true;
+            indoorCard.style.borderTopColor = "var(--primary-green)";
+            document.getElementById('t-inside').style.color = "var(--primary-green)";
+            resultBox.style.background = "var(--light-green)";
+            resultBox.style.borderColor = "var(--secondary-green)";
+            resReduction.style.color = "var(--primary-green)";
+            resLabel.style.color = "var(--primary-green)";
+            resLabel.textContent = "Average Indoor Temperature Reduction (Zero Electrical Energy)";
+        } else {
+            btnIns.className = "seg-btn";
+            btnCtrl.className = "seg-btn active-control";
+            outerGroup.visible = false;
+            indoorCard.style.borderTopColor = "#EA580C";
+            document.getElementById('t-inside').style.color = "#EA580C";
+            resultBox.style.background = "#F1F5F9";
+            resultBox.style.borderColor = "#94A3B8";
+            resReduction.style.color = "#475569";
+            resLabel.style.color = "#475569";
+            resLabel.textContent = "No Thermal Insulation Barrier Installed";
+        }
+        updateSimulation();
+    }
+
+    function updateSimulation() {
+        const extTemp = parseFloat(document.getElementById('tempSlider').value);
+        document.getElementById('extTempDisplay').textContent = extTemp.toFixed(1) + " °C";
+        document.getElementById('t-outside').textContent = extTemp.toFixed(1) + " °C";
+
+        const factor = (extTemp - 20) / (45 - 20);
+
+        if (isInsulated) {
+            const drop = Math.max(0, 8.2 * factor);
+            const tInside = extTemp - drop;
+            document.getElementById('t-inside').textContent = tInside.toFixed(1) + " °C";
+            document.getElementById('resReduction').textContent = "-" + drop.toFixed(1) + " °C";
+        } else {
+            document.getElementById('t-inside').textContent = extTemp.toFixed(1) + " °C";
+            document.getElementById('resReduction').textContent = "0.0 °C";
+        }
+    }
+
+    function updateCalculator() {
+        const area = parseFloat(document.getElementById('areaSlider').value);
+        document.getElementById('areaDisplay').textContent = area + " m²";
+        const woolKg = (area * (0.044 / 0.1596)).toFixed(1);
+        document.getElementById('woolMass').textContent = woolKg + " kg";
+    }
+
+    // Initialize
+    updateExplode();
+    updateSimulation();
+    updateCalculator();
+    animate();
+</script>
+
+</body>
+</html>
